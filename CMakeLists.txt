@@ -8,7 +8,6 @@ add_library(relay_support STATIC src/relay_support.cpp src/relay_game.cpp)
 target_include_directories(relay_support PUBLIC include)
 target_compile_features(relay_support PUBLIC cxx_std_17)
 
-# Console checks for the simulation. No raylib needed.
 add_executable(relay_checks tests/relay_checks.cpp)
 target_link_libraries(relay_checks PRIVATE relay_support)
 
