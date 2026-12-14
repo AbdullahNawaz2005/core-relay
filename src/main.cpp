@@ -1,15 +1,173 @@
 #include "raylib.h"
+#include "relay_game.hpp"
+
+#include <algorithm>
+#include <string>
+
+using namespace relay;
+
+namespace {
+
+const int kBoardX = 50, kBoardY = 90, kBoardPx = 520, kPanelX = 610;
+const Color kRobotColors[] = {BLUE, DARKGREEN, ORANGE};
+
+struct Game {
+    Level level;
+    Board board;
+    Plans plans;
+    Simulation sim;
+    std::optional<Plans> winningPlan;
+    std::string seedText = "2026";
+    bool editingSeed = false;
+    std::string message;
+
+    void load(const Level& next, const std::string& text) {
+        level = next;
+        board = Board::fromLevel(level);
+        plans = Plans{};
+        sim.reset(board, plans);
+        message = text;
+    }
+
+    void generate() {
+        unsigned seed = seedText.empty() ? 0 : static_cast<unsigned>(std::stoul(seedText));
+        Generated g = generateLevel(seed);
+        if (!g.ok) {
+            load(trainingLevel(), "Generation failed after 100 attempts. Fixed map loaded.");
+            winningPlan.reset();
+            return;
+        }
+        load(g.level, "Seed " + seedText + ", attempt " + std::to_string(g.attempt) + ", replay wins on tick " +
+                          std::to_string(g.replay.deliveryTick));
+        winningPlan = g.replay.plans;
+    }
+};
+
+int tileSize(const Board& b) {
+    return kBoardPx / std::max(b.rows, b.cols);
+}
+
+Rectangle tileRect(const Board& b, Cell c) {
+    float t = static_cast<float>(tileSize(b));
+    return {kBoardX + c.col * t, kBoardY + c.row * t, t, t};
+}
+
+Vector2 tileCenter(const Board& b, Cell c) {
+    Rectangle r = tileRect(b, c);
+    return {r.x + r.width / 2, r.y + r.height / 2};
+}
+
+void text(const std::string& s, float x, float y, int size = 20, Color color = DARKGRAY) {
+    DrawText(s.c_str(), static_cast<int>(x), static_cast<int>(y), size, color);
+}
+
+void centeredText(const std::string& s, Vector2 at, int size, Color color) {
+    text(s, at.x - MeasureText(s.c_str(), size) / 2.0f, at.y - size / 2.0f, size, color);
+}
+
+bool button(Rectangle r, const std::string& label) {
+    bool hover = CheckCollisionPointRec(GetMousePosition(), r);
+    DrawRectangleRec(r, hover ? SKYBLUE : LIGHTGRAY);
+    DrawRectangleLinesEx(r, 1, DARKGRAY);
+    centeredText(label, {r.x + r.width / 2, r.y + r.height / 2}, 18, BLACK);
+    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
+void drawBoard(const Game& g) {
+    const Board& b = g.board;
+    const Simulation& s = g.sim;
+    int t = tileSize(b);
+    for (int r = 0; r < b.rows; ++r) {
+        centeredText(std::to_string(r + 1), {kBoardX - 18.0f, kBoardY + r * t + t / 2.0f}, 20, GRAY);
+        for (int c = 0; c < b.cols; ++c) {
+            Cell cell{r, c};
+            Rectangle rect = tileRect(b, cell);
+            Color color = RAYWHITE;
+            std::string label;
+            switch (b.at(cell)) {
+                case Tile::Wall: color = DARKGRAY; break;
+                case Tile::Plate: color = GOLD; label = "Plate"; break;
+                case Tile::Gate: color = s.gateOpen ? LIME : MAROON; label = s.gateOpen ? "Open" : "Closed"; break;
+                case Tile::Switch: color = VIOLET; label = "Switch"; break;
+                case Tile::Exit: color = GREEN; label = "Exit"; break;
+                case Tile::Parking: color = SKYBLUE; label = "Park"; break;
+                case Tile::Floor: break;
+            }
+            DrawRectangleRec(rect, color);
+            DrawRectangleLinesEx(rect, 1, GRAY);
+            if (!label.empty()) text(label, rect.x + 4, rect.y + 4, 14, BLACK);
+        }
+    }
+    for (int c = 0; c < b.cols; ++c)
+        centeredText(std::string(1, static_cast<char>('A' + c)), {kBoardX + c * t + t / 2.0f, kBoardY - 18.0f}, 20, GRAY);
+
+    if (!s.hasCore) DrawPoly(tileCenter(b, b.core), 4, t * 0.18f, 45, RED);
+
+    Rectangle cart = tileRect(b, s.cart);
+    DrawRectangleRec({cart.x + t * 0.15f, cart.y + t * 0.3f, t * 0.7f, t * 0.4f}, BROWN);
+    centeredText(s.cartFrozen ? "Frozen" : "Cart", tileCenter(b, s.cart), 14, WHITE);
+
+    const char* letters[] = {"E", "S", "R"};
+    for (Robot robot : kRobots) {
+        int i = static_cast<int>(robot);
+        Vector2 at = tileCenter(b, s.robots[i]);
+        DrawCircleV(at, t * 0.3f, kRobotColors[i]);
+        centeredText(letters[i], at, 22, WHITE);
+        if (robot == Robot::Runner && s.hasCore) DrawPoly({at.x + t * 0.22f, at.y - t * 0.22f}, 4, t * 0.1f, 45, RED);
+    }
+}
+
+void drawPanel(Game& g) {
+    const Simulation& s = g.sim;
+    float y = 20;
+    text("Core Relay", kPanelX, y, 30, BLACK);
+
+    y = 70;
+    if (button({kPanelX, y, 130, 34}, "Fixed map")) {
+        g.load(trainingLevel(), "Fixed training map");
+        g.winningPlan.reset();
+    }
+    Rectangle seedBox{kPanelX + 140, y, 100, 34};
+    DrawRectangleRec(seedBox, g.editingSeed ? WHITE : Fade(LIGHTGRAY, 0.5f));
+    DrawRectangleLinesEx(seedBox, g.editingSeed ? 2 : 1, g.editingSeed ? BLUE : DARKGRAY);
+    text(g.seedText, seedBox.x + 8, y + 8, 20, BLACK);
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) g.editingSeed = CheckCollisionPointRec(GetMousePosition(), seedBox);
+    if (button({kPanelX + 250, y, 110, 34}, "Generate")) g.generate();
+
+    text(g.message, kPanelX, y + 44, 16, DARKBLUE);
+
+    y = 150;
+    text(std::string("Gate: ") + (s.gateOpen ? "open" : "closed"), kPanelX, y, 20, s.gateOpen ? DARKGREEN : MAROON);
+    text(std::string("Cart: ") + (s.cartFrozen ? "frozen" : "moving"), kPanelX, y + 26);
+    text(std::string("Runner: ") + (s.hasCore ? "carrying core" : "no core"), kPanelX, y + 52, 20,
+         s.hasCore ? RED : DARKGRAY);
+}
+
+void readSeedInput(Game& g) {
+    if (!g.editingSeed) return;
+    for (int ch = GetCharPressed(); ch; ch = GetCharPressed())
+        if (ch >= '0' && ch <= '9' && g.seedText.size() < 9) g.seedText += static_cast<char>(ch);
+    if (IsKeyPressed(KEY_BACKSPACE) && !g.seedText.empty()) g.seedText.pop_back();
+    if (IsKeyPressed(KEY_ENTER)) {
+        g.editingSeed = false;
+        g.generate();
+    }
+}
+
+}
 
 int main() {
-    InitWindow(960, 640, "Core Relay Starter");
+    InitWindow(1000, 660, "Core Relay");
     SetTargetFPS(60);
+    Game game;
+    game.load(trainingLevel(), "Fixed training map");
 
     while (!WindowShouldClose()) {
-        // Warm-up. Read mouse input and update the practice counter here.
+        readSeedInput(game);
         BeginDrawing();
-        ClearBackground(RAYWHITE);
-        DrawText("Core Relay starter project", 32, 32, 28, DARKGRAY);
-        // Warm-up. Draw the practice grid and controls here.
+        ClearBackground(Color{235, 235, 235, 255});
+        drawBoard(game);
+        drawPanel(game);
         EndDrawing();
     }
 
