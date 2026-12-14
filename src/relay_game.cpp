@@ -1,19 +1,23 @@
 #include "relay_game.hpp"
 
 #include <algorithm>
-#include <queue>
+#include <stack>
 
 namespace relay {
 
-Board Board::fromLevel(const Level& level) {
+Board Board::fromTerrain(const std::vector<std::string>& terrain) {
     Board b;
-    b.rows = static_cast<int>(level.terrain.size());
-    b.cols = static_cast<int>(level.terrain[0].size());
+    b.rows = static_cast<int>(terrain.size());
+    b.cols = static_cast<int>(terrain[0].size());
     b.tiles.assign(b.rows, std::vector<Tile>(b.cols));
     for (int r = 0; r < b.rows; ++r)
         for (int c = 0; c < b.cols; ++c)
-            b.tiles[r][c] = level.terrain[r][c] == '#' ? Tile::Wall : Tile::Floor;
+            b.tiles[r][c] = terrain[r][c] == '#' ? Tile::Wall : Tile::Floor;
+    return b;
+}
 
+Board Board::fromLevel(const Level& level) {
+    Board b = fromTerrain(level.terrain);
     auto set = [&](Cell c, Tile t) { b.tiles[c.row][c.col] = t; };
     set(level.plate, Tile::Plate);
     set(level.gate, Tile::Gate);
@@ -41,35 +45,53 @@ Tile Board::at(Cell c) const {
     return inBounds(c) ? tiles[c.row][c.col] : Tile::Wall;
 }
 
-std::optional<Route> findPath(const Board& board, Cell start, Cell goal, bool gateBlocked) {
+namespace {
+
+const int dr[] = {-1, 0, 1, 0}, dc[] = {0, 1, 0, -1};
+
+struct Search {
+    std::vector<Cell> order;
+    std::vector<std::vector<bool>> visited;
+    std::vector<std::vector<Cell>> parent;
+};
+
+Search bfs(const Board& board, Cell start, bool gateBlocked) {
     auto blocked = [&](Cell c) { return board.at(c) == Tile::Wall || (gateBlocked && c == board.gate); };
-    if (blocked(goal)) return std::nullopt;
-    if (start == goal) return Route{};
-
-    const int dr[] = {-1, 0, 1, 0}, dc[] = {0, 1, 0, -1};
-    std::vector<std::vector<bool>> visited(board.rows, std::vector<bool>(board.cols));
-    std::vector<std::vector<Cell>> parent(board.rows, std::vector<Cell>(board.cols));
+    Search s{{}, std::vector<std::vector<bool>>(board.rows, std::vector<bool>(board.cols)),
+             std::vector<std::vector<Cell>>(board.rows, std::vector<Cell>(board.cols))};
     std::queue<Cell> q;
-    visited[start.row][start.col] = true;
+    s.visited[start.row][start.col] = true;
     q.push(start);
-
-    while (!q.empty() && !visited[goal.row][goal.col]) {
+    while (!q.empty()) {
         Cell cur = q.front();
         q.pop();
+        s.order.push_back(cur);
         for (int d = 0; d < 4; ++d) {
             Cell next{cur.row + dr[d], cur.col + dc[d]};
-            if (blocked(next) || visited[next.row][next.col]) continue;
-            visited[next.row][next.col] = true;
-            parent[next.row][next.col] = cur;
+            if (blocked(next) || s.visited[next.row][next.col]) continue;
+            s.visited[next.row][next.col] = true;
+            s.parent[next.row][next.col] = cur;
             q.push(next);
         }
     }
-    if (!visited[goal.row][goal.col]) return std::nullopt;
+    return s;
+}
+
+}
+
+std::optional<Route> findPath(const Board& board, Cell start, Cell goal, bool gateBlocked) {
+    if (board.at(goal) == Tile::Wall || (gateBlocked && goal == board.gate)) return std::nullopt;
+    Search s = bfs(board, start, gateBlocked);
+    if (!s.visited[goal.row][goal.col]) return std::nullopt;
 
     Route route;
-    for (Cell c = goal; !(c == start); c = parent[c.row][c.col]) route.push_back(c);
+    for (Cell c = goal; !(c == start); c = s.parent[c.row][c.col]) route.push_back(c);
     std::reverse(route.begin(), route.end());
     return route;
+}
+
+std::vector<Cell> reachableFrom(const Board& board, Cell start, bool gateBlocked) {
+    return bfs(board, start, gateBlocked).order;
 }
 
 std::string cellName(Cell c) {
@@ -232,6 +254,43 @@ void Simulation::stepCart() {
 
 void Simulation::log(const std::string& text) {
     history.push_back("Tick " + std::to_string(tick) + " | " + text);
+}
+
+Maze carveMaze(std::mt19937& rng) {
+    Maze maze;
+    maze.terrain.assign(kMazeSize, std::string(kMazeSize, '#'));
+    std::vector<std::vector<bool>> visited(kMazeSize, std::vector<bool>(kMazeSize));
+    auto carve = [&](Cell c) { maze.terrain[c.row][c.col] = '.'; };
+
+    std::stack<Cell> stack;
+    carve({1, 1});
+    visited[1][1] = true;
+    maze.rooms = 1;
+    stack.push({1, 1});
+
+    while (!stack.empty()) {
+        Cell cur = stack.top();
+        std::vector<int> dirs;
+        for (int d = 0; d < 4; ++d) {
+            int r = cur.row + 2 * dr[d], c = cur.col + 2 * dc[d];
+            if (r > 0 && r < kMazeSize - 1 && c > 0 && c < kMazeSize - 1 && !visited[r][c]) dirs.push_back(d);
+        }
+        if (dirs.empty()) {
+            stack.pop();
+            continue;
+        }
+        int d = dirs[std::uniform_int_distribution<int>(0, static_cast<int>(dirs.size()) - 1)(rng)];
+        Cell next{cur.row + 2 * dr[d], cur.col + 2 * dc[d]};
+        carve({cur.row + dr[d], cur.col + dc[d]});
+        carve(next);
+        visited[next.row][next.col] = true;
+        ++maze.rooms;
+        ++maze.passages;
+        stack.push(next);
+    }
+
+    maze.reachable = static_cast<int>(reachableFrom(Board::fromTerrain(maze.terrain), {1, 1}).size());
+    return maze;
 }
 
 }

@@ -169,11 +169,43 @@ static void task4() {
     check(again.history == sim.history, "reset and repeat gives the same events and outcome");
 }
 
+static void task5() {
+    std::cout << "\n=== Task 5 ===\n";
+    const unsigned seed = 2026;
+    std::mt19937 rng(seed);
+    Maze maze = carveMaze(rng);
+
+    std::cout << "Seed " << seed << '\n';
+    for (const auto& row : maze.terrain) std::cout << "  " << row << '\n';
+    std::cout << "Rooms " << maze.rooms << ", passages " << maze.passages << ", reachable floor " << maze.reachable
+              << '\n';
+    check(maze.valid(), "9 rooms, 8 passages, 17 reachable floor tiles");
+
+    bool border = true;
+    for (int i = 0; i < kMazeSize; ++i)
+        border = border && maze.terrain[0][i] == '#' && maze.terrain[kMazeSize - 1][i] == '#' &&
+                 maze.terrain[i][0] == '#' && maze.terrain[i][kMazeSize - 1] == '#';
+    check(border, "outer border intact");
+
+    std::mt19937 again(seed);
+    check(carveMaze(again).terrain == maze.terrain, "same seed gives the same maze");
+    check(carveMaze(rng).terrain != maze.terrain || carveMaze(rng).terrain != maze.terrain,
+          "reusing the generator gives new mazes");
+
+    bool allValid = true;
+    for (unsigned s = 0; s < 200; ++s) {
+        std::mt19937 r(s);
+        allValid = allValid && carveMaze(r).valid();
+    }
+    check(allValid, "200 seeds all produce valid mazes");
+}
+
 int main() {
     task1();
     task2();
     task3();
     task4();
+    task5();
     std::cout << '\n' << (failures ? "Some checks FAILED." : "All checks passed.") << '\n';
     return failures != 0;
 }

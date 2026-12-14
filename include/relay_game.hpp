@@ -6,6 +6,7 @@
 #include <functional>
 #include <optional>
 #include <queue>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,7 @@ struct Board {
     Cell plate{}, gate{}, switchTile{}, core{}, exit{}, cartParking{};
     Cell engineerStart{}, scoutStart{}, runnerStart{};
 
+    static Board fromTerrain(const std::vector<std::string>& terrain);
     static Board fromLevel(const Level& level);
     bool inBounds(Cell c) const;
     Tile at(Cell c) const;
@@ -27,6 +29,7 @@ struct Board {
 using Route = std::vector<Cell>;
 
 std::optional<Route> findPath(const Board& board, Cell start, Cell goal, bool gateBlocked = false);
+std::vector<Cell> reachableFrom(const Board& board, Cell start, bool gateBlocked = false);
 std::string cellName(Cell c);
 
 enum class Robot { Engineer, Scout, Runner };
@@ -77,5 +80,17 @@ private:
     void stepCart();
     void log(const std::string& text);
 };
+
+inline constexpr int kMazeSize = 7;
+
+struct Maze {
+    std::vector<std::string> terrain;
+    int rooms = 0;
+    int passages = 0;
+    int reachable = 0;
+    bool valid() const { return rooms == 9 && passages == 8 && reachable == 17; }
+};
+
+Maze carveMaze(std::mt19937& rng);
 
 }
