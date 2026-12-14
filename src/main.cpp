@@ -171,7 +171,8 @@ void drawCommandRows(const Game& g, float y) {
     for (Robot robot : kRobots) {
         int i = static_cast<int>(robot);
         float x = kPanelX + 100;
-        text(robotName(robot), kPanelX, y, 18, kRobotColors[i]);
+        DrawCircle(kPanelX + 6, static_cast<int>(y) + 9, 6, kRobotColors[i]);
+        text(robotName(robot), kPanelX + 18, y, 18, BLACK);
         if (g.selected == robot) DrawRectangleLines(kPanelX - 6, static_cast<int>(y) - 4, 380, 26, kRobotColors[i]);
         for (const Command& command : commandsOf(g.plans, robot)) {
             std::string token = commandText(command);
@@ -253,12 +254,12 @@ void drawPanel(Game& g) {
     }
     Rectangle seedBox{kPanelX + 140, y, 100, 34};
     DrawRectangleRec(seedBox, g.editingSeed ? WHITE : Fade(LIGHTGRAY, 0.5f));
-    DrawRectangleLinesEx(seedBox, g.editingSeed ? 2 : 1, g.editingSeed ? BLUE : DARKGRAY);
+    DrawRectangleLinesEx(seedBox, g.editingSeed ? 2 : 1, g.editingSeed ? BLACK : DARKGRAY);
     text(g.seedText, seedBox.x + 8, y + 8, 20, BLACK);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) g.editingSeed = CheckCollisionPointRec(GetMousePosition(), seedBox);
     if (button({kPanelX + 250, y, 110, 34}, "Generate")) g.generate();
 
-    text(g.message, kPanelX, y + 44, 16, DARKBLUE);
+    text(g.message, kPanelX, y + 44, 16, DARKGRAY);
 
     y = 150;
     text(std::string("Gate: ") + (s.gateOpen ? "open" : "closed"), kPanelX, y, 20, s.gateOpen ? DARKGREEN : MAROON);
@@ -286,7 +287,7 @@ void drawPanel(Game& g) {
                                                               : modes[static_cast<int>(g.mode)];
     text("Tick " + std::to_string(s.tick) + " / " + std::to_string(tickLimit), kPanelX, y + 46, 24, BLACK);
     text(outcome, kPanelX + 160, y + 48, 20,
-         s.result == ReplayResult::Delivered ? DARKGREEN : s.result == ReplayResult::Failed ? RED : DARKBLUE);
+         s.result == ReplayResult::Delivered ? DARKGREEN : s.result == ReplayResult::Failed ? RED : BLACK);
 
     std::string next = "Next:";
     for (Robot robot : kRobots) {
