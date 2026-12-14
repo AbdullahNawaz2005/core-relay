@@ -33,8 +33,49 @@ static void task1() {
     check(!findPath(board, {2, 0}, {2, 3}, true), "core unreachable with gate blocked");
 }
 
+static void task2() {
+    std::cout << "\n=== Task 2 ===\n";
+    Board board = Board::fromLevel(trainingLevel());
+    Plans plans;
+
+    addWaypoint(board, plans, Robot::Engineer, {1, 1});
+    addWait(plans, Robot::Engineer);
+    addWait(plans, Robot::Engineer);
+    check(plannedEnd(board, plans, Robot::Engineer) == Cell{1, 1}, "wait keeps the planned endpoint");
+    addWaypoint(board, plans, Robot::Engineer, {1, 0});
+    addWaypoint(board, plans, Robot::Scout, {3, 1});
+    addWaypoint(board, plans, Robot::Runner, {2, 4});
+    Plans expected = trainingPlan();
+    check(plans.engineer == expected.engineer && plans.scout == expected.scout && plans.runner == expected.runner,
+          "mouse-style planning builds the training plan");
+
+    Plans before = plans;
+    check(!addWaypoint(board, plans, Robot::Runner, {1, 2}) && plans.runner == before.runner,
+          "wall waypoint rejected, plan unchanged");
+    check(addWaypoint(board, plans, Robot::Runner, {2, 4}) && plans.runner == before.runner,
+          "current endpoint adds zero moves");
+
+    clearPlan(plans, Robot::Scout);
+    check(plans.scout.empty() && plans.engineer == before.engineer, "clear empties only that robot");
+
+    Queues queues = makeQueues(trainingPlan());
+    check(queues[0].size() == 4 && queues[1].size() == 1 && queues[2].size() == 4, "queues copied from plans");
+
+    auto& runner = queues[2];
+    check(takeAction(runner, [](Cell) { return false; }) == Action::Blocked && runner.size() == 4,
+          "blocked move stays at the front");
+    check(takeAction(runner, [](Cell) { return true; }) == Action::Move && runner.size() == 3,
+          "legal move is removed");
+    queues[0].pop();
+    check(takeAction(queues[0], [](Cell) { return true; }) == Action::Wait && queues[0].size() == 2,
+          "wait is removed");
+    std::queue<Command> empty;
+    check(takeAction(empty, [](Cell) { return true; }) == Action::Idle, "empty queue stays idle");
+}
+
 int main() {
     task1();
+    task2();
     std::cout << '\n' << (failures ? "Some checks FAILED." : "All checks passed.") << '\n';
     return failures != 0;
 }

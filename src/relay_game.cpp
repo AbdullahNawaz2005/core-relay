@@ -76,4 +76,66 @@ std::string cellName(Cell c) {
     return std::string(1, static_cast<char>('A' + c.col)) + std::to_string(c.row + 1);
 }
 
+Cell startOf(const Board& board, Robot robot) {
+    switch (robot) {
+        case Robot::Engineer: return board.engineerStart;
+        case Robot::Scout: return board.scoutStart;
+        default: return board.runnerStart;
+    }
+}
+
+std::vector<Command>& commandsOf(Plans& plans, Robot robot) {
+    switch (robot) {
+        case Robot::Engineer: return plans.engineer;
+        case Robot::Scout: return plans.scout;
+        default: return plans.runner;
+    }
+}
+
+const std::vector<Command>& commandsOf(const Plans& plans, Robot robot) {
+    return commandsOf(const_cast<Plans&>(plans), robot);
+}
+
+Cell plannedEnd(const Board& board, const Plans& plans, Robot robot) {
+    const auto& list = commandsOf(plans, robot);
+    for (auto it = list.rbegin(); it != list.rend(); ++it)
+        if (*it) return **it;
+    return startOf(board, robot);
+}
+
+bool addWaypoint(const Board& board, Plans& plans, Robot robot, Cell goal) {
+    auto route = findPath(board, plannedEnd(board, plans, robot), goal);
+    if (!route) return false;
+    auto& list = commandsOf(plans, robot);
+    list.insert(list.end(), route->begin(), route->end());
+    return true;
+}
+
+void addWait(Plans& plans, Robot robot) {
+    commandsOf(plans, robot).push_back(std::nullopt);
+}
+
+void clearPlan(Plans& plans, Robot robot) {
+    commandsOf(plans, robot).clear();
+}
+
+Queues makeQueues(const Plans& plans) {
+    Queues queues;
+    for (Robot robot : kRobots)
+        for (const Command& command : commandsOf(plans, robot))
+            queues[static_cast<int>(robot)].push(command);
+    return queues;
+}
+
+Action takeAction(std::queue<Command>& queue, const std::function<bool(Cell)>& canEnter) {
+    if (queue.empty()) return Action::Idle;
+    if (!queue.front()) {
+        queue.pop();
+        return Action::Wait;
+    }
+    if (!canEnter(*queue.front())) return Action::Blocked;
+    queue.pop();
+    return Action::Move;
+}
+
 }
