@@ -110,10 +110,70 @@ static void task3() {
     check(runToEnd(sim) == ReplayResult::Failed && sim.tick == tickLimit, "unfinished run fails after tick 12");
 }
 
+static Simulation run(const Board& board, const Plans& plans, const std::string& title) {
+    Simulation sim;
+    sim.reset(board, plans);
+    runToEnd(sim);
+    std::cout << "-- " << title << " --\n";
+    printTrace(sim);
+    return sim;
+}
+
+static void task4() {
+    std::cout << "\n=== Task 4 ===\n";
+    Board board = Board::fromLevel(trainingLevel());
+    const Plans success = trainingPlan();
+
+    Simulation sim = run(board, success, "successful plan");
+    check(sim.result == ReplayResult::Delivered && sim.tick == 4, "successful plan delivers on tick 4");
+
+    Plans broken = success;
+    broken.engineer = {Cell{1, 1}, Cell{1, 0}};
+    Simulation probe;
+    probe.reset(board, broken);
+    while (probe.blocked.empty() && probe.stepTick() == ReplayResult::Running) {}
+    check(probe.tick == 2 && probe.blocked[0].reason == "closed gate" && *probe.queues[2].front() == Cell{2, 2},
+          "broken plan first blocks on tick 2 with C3 at the Runner's front");
+    check(run(board, broken, "broken plan, 0 Engineer waits").result == ReplayResult::Failed, "broken plan fails");
+
+    int waits = 1;
+    Plans repaired = broken;
+    repaired.engineer.insert(repaired.engineer.begin() + 1, std::nullopt);
+    while (run(board, repaired, "repaired plan, " + std::to_string(waits) + " Engineer waits").result !=
+           ReplayResult::Delivered) {
+        repaired.engineer.insert(repaired.engineer.begin() + 1, std::nullopt);
+        ++waits;
+    }
+    std::cout << "Minimum Engineer waits: " << waits << '\n';
+    check(waits == 1, "one Engineer wait restores success");
+
+    Plans noScout = success;
+    noScout.scout.clear();
+    sim = run(board, noScout, "Scout plan cleared");
+    check(sim.result == ReplayResult::Delivered && sim.tick == 5, "cart blocks E3 on tick 4, Runner wins on tick 5");
+
+    Plans lateScout = success;
+    lateScout.scout.insert(lateScout.scout.begin(), std::nullopt);
+    sim = run(board, lateScout, "Scout delayed one tick");
+    check(sim.result == ReplayResult::Failed && sim.cartFrozen && sim.cart == board.exit,
+          "cart frozen on E3, delivery fails");
+
+    Plans withC2 = success;
+    check(!addWaypoint(board, withC2, Robot::Runner, {1, 2}) && withC2.runner == success.runner,
+          "waypoint C2 rejected, commands intact");
+
+    Simulation again;
+    again.reset(board, success);
+    runToEnd(again);
+    sim = run(board, success, "reset and repeat");
+    check(again.history == sim.history, "reset and repeat gives the same events and outcome");
+}
+
 int main() {
     task1();
     task2();
     task3();
+    task4();
     std::cout << '\n' << (failures ? "Some checks FAILED." : "All checks passed.") << '\n';
     return failures != 0;
 }

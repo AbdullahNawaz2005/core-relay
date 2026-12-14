@@ -1,0 +1,209 @@
+﻿=== Task 4 ===
+-- successful plan --
+  Tick 1 | Engineer moves to B2 | gate opened
+  Tick 1 | Scout moves to B4 | cart frozen at E4
+  Tick 1 | Runner moves to B3
+  Tick 1 | Cart frozen at E4
+  Tick 1 | gate open | core at D3 | Running
+  Tick 2 | Engineer waits at B2
+  Tick 2 | Scout idle at B4
+  Tick 2 | Runner moves to C3
+  Tick 2 | Cart frozen at E4
+  Tick 2 | gate open | core at D3 | Running
+  Tick 3 | Engineer waits at B2
+  Tick 3 | Scout idle at B4
+  Tick 3 | Runner moves to D3 | core collected
+  Tick 3 | Cart frozen at E4
+  Tick 3 | gate open | core carried | Running
+  Tick 4 | Engineer moves to A2 | gate closed
+  Tick 4 | Scout idle at B4
+  Tick 4 | Runner moves to E3 | core delivered
+  Tick 4 | gate closed | core carried | Delivered
+-- broken plan, 0 Engineer waits --
+  Tick 1 | Engineer moves to B2 | gate opened
+  Tick 1 | Scout moves to B4 | cart frozen at E4
+  Tick 1 | Runner moves to B3
+  Tick 1 | Cart frozen at E4
+  Tick 1 | gate open | core at D3 | Running
+  Tick 2 | Engineer moves to A2 | gate closed
+  Tick 2 | Scout idle at B4
+  Tick 2 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 2 | Cart frozen at E4
+  Tick 2 | gate closed | core at D3 | Running
+  Tick 3 | Engineer idle at A2
+  Tick 3 | Scout idle at B4
+  Tick 3 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 3 | Cart frozen at E4
+  Tick 3 | gate closed | core at D3 | Running
+  Tick 4 | Engineer idle at A2
+  Tick 4 | Scout idle at B4
+  Tick 4 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 4 | Cart frozen at E4
+  Tick 4 | gate closed | core at D3 | Running
+  Tick 5 | Engineer idle at A2
+  Tick 5 | Scout idle at B4
+  Tick 5 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 5 | Cart frozen at E4
+  Tick 5 | gate closed | core at D3 | Running
+  Tick 6 | Engineer idle at A2
+  Tick 6 | Scout idle at B4
+  Tick 6 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 6 | Cart frozen at E4
+  Tick 6 | gate closed | core at D3 | Running
+  Tick 7 | Engineer idle at A2
+  Tick 7 | Scout idle at B4
+  Tick 7 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 7 | Cart frozen at E4
+  Tick 7 | gate closed | core at D3 | Running
+  Tick 8 | Engineer idle at A2
+  Tick 8 | Scout idle at B4
+  Tick 8 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 8 | Cart frozen at E4
+  Tick 8 | gate closed | core at D3 | Running
+  Tick 9 | Engineer idle at A2
+  Tick 9 | Scout idle at B4
+  Tick 9 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 9 | Cart frozen at E4
+  Tick 9 | gate closed | core at D3 | Running
+  Tick 10 | Engineer idle at A2
+  Tick 10 | Scout idle at B4
+  Tick 10 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 10 | Cart frozen at E4
+  Tick 10 | gate closed | core at D3 | Running
+  Tick 11 | Engineer idle at A2
+  Tick 11 | Scout idle at B4
+  Tick 11 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 11 | Cart frozen at E4
+  Tick 11 | gate closed | core at D3 | Running
+  Tick 12 | Engineer idle at A2
+  Tick 12 | Scout idle at B4
+  Tick 12 | Runner at B3 | C3 blocked by closed gate | Move retained
+  Tick 12 | Cart frozen at E4
+  Tick 12 | gate closed | core at D3 | Failed
+-- repaired plan, 1 Engineer waits --
+  Tick 1 | Engineer moves to B2 | gate opened
+  Tick 1 | Scout moves to B4 | cart frozen at E4
+  Tick 1 | Runner moves to B3
+  Tick 1 | Cart frozen at E4
+  Tick 1 | gate open | core at D3 | Running
+  Tick 2 | Engineer waits at B2
+  Tick 2 | Scout idle at B4
+  Tick 2 | Runner moves to C3
+  Tick 2 | Cart frozen at E4
+  Tick 2 | gate open | core at D3 | Running
+  Tick 3 | Engineer moves to A2 | gate closed
+  Tick 3 | Scout idle at B4
+  Tick 3 | Runner moves to D3 | core collected
+  Tick 3 | Cart frozen at E4
+  Tick 3 | gate closed | core carried | Running
+  Tick 4 | Engineer idle at A2
+  Tick 4 | Scout idle at B4
+  Tick 4 | Runner moves to E3 | core delivered
+  Tick 4 | gate closed | core carried | Delivered
+Minimum Engineer waits: 1
+-- Scout plan cleared --
+  Tick 1 | Engineer moves to B2 | gate opened
+  Tick 1 | Scout idle at A4
+  Tick 1 | Runner moves to B3
+  Tick 1 | Cart moves to E3
+  Tick 1 | gate open | core at D3 | Running
+  Tick 2 | Engineer waits at B2
+  Tick 2 | Scout idle at A4
+  Tick 2 | Runner moves to C3
+  Tick 2 | Cart moves to E4
+  Tick 2 | gate open | core at D3 | Running
+  Tick 3 | Engineer waits at B2
+  Tick 3 | Scout idle at A4
+  Tick 3 | Runner moves to D3 | core collected
+  Tick 3 | Cart moves to E3
+  Tick 3 | gate open | core carried | Running
+  Tick 4 | Engineer moves to A2 | gate closed
+  Tick 4 | Scout idle at A4
+  Tick 4 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 4 | Cart moves to E4
+  Tick 4 | gate closed | core carried | Running
+  Tick 5 | Engineer idle at A2
+  Tick 5 | Scout idle at A4
+  Tick 5 | Runner moves to E3 | core delivered
+  Tick 5 | gate closed | core carried | Delivered
+-- Scout delayed one tick --
+  Tick 1 | Engineer moves to B2 | gate opened
+  Tick 1 | Scout waits at A4
+  Tick 1 | Runner moves to B3
+  Tick 1 | Cart moves to E3
+  Tick 1 | gate open | core at D3 | Running
+  Tick 2 | Engineer waits at B2
+  Tick 2 | Scout moves to B4 | cart frozen at E3
+  Tick 2 | Runner moves to C3
+  Tick 2 | Cart frozen at E3
+  Tick 2 | gate open | core at D3 | Running
+  Tick 3 | Engineer waits at B2
+  Tick 3 | Scout idle at B4
+  Tick 3 | Runner moves to D3 | core collected
+  Tick 3 | Cart frozen at E3
+  Tick 3 | gate open | core carried | Running
+  Tick 4 | Engineer moves to A2 | gate closed
+  Tick 4 | Scout idle at B4
+  Tick 4 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 4 | Cart frozen at E3
+  Tick 4 | gate closed | core carried | Running
+  Tick 5 | Engineer idle at A2
+  Tick 5 | Scout idle at B4
+  Tick 5 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 5 | Cart frozen at E3
+  Tick 5 | gate closed | core carried | Running
+  Tick 6 | Engineer idle at A2
+  Tick 6 | Scout idle at B4
+  Tick 6 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 6 | Cart frozen at E3
+  Tick 6 | gate closed | core carried | Running
+  Tick 7 | Engineer idle at A2
+  Tick 7 | Scout idle at B4
+  Tick 7 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 7 | Cart frozen at E3
+  Tick 7 | gate closed | core carried | Running
+  Tick 8 | Engineer idle at A2
+  Tick 8 | Scout idle at B4
+  Tick 8 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 8 | Cart frozen at E3
+  Tick 8 | gate closed | core carried | Running
+  Tick 9 | Engineer idle at A2
+  Tick 9 | Scout idle at B4
+  Tick 9 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 9 | Cart frozen at E3
+  Tick 9 | gate closed | core carried | Running
+  Tick 10 | Engineer idle at A2
+  Tick 10 | Scout idle at B4
+  Tick 10 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 10 | Cart frozen at E3
+  Tick 10 | gate closed | core carried | Running
+  Tick 11 | Engineer idle at A2
+  Tick 11 | Scout idle at B4
+  Tick 11 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 11 | Cart frozen at E3
+  Tick 11 | gate closed | core carried | Running
+  Tick 12 | Engineer idle at A2
+  Tick 12 | Scout idle at B4
+  Tick 12 | Runner at D3 | E3 blocked by cart | Move retained
+  Tick 12 | Cart frozen at E3
+  Tick 12 | gate closed | core carried | Failed
+-- reset and repeat --
+  Tick 1 | Engineer moves to B2 | gate opened
+  Tick 1 | Scout moves to B4 | cart frozen at E4
+  Tick 1 | Runner moves to B3
+  Tick 1 | Cart frozen at E4
+  Tick 1 | gate open | core at D3 | Running
+  Tick 2 | Engineer waits at B2
+  Tick 2 | Scout idle at B4
+  Tick 2 | Runner moves to C3
+  Tick 2 | Cart frozen at E4
+  Tick 2 | gate open | core at D3 | Running
+  Tick 3 | Engineer waits at B2
+  Tick 3 | Scout idle at B4
+  Tick 3 | Runner moves to D3 | core collected
+  Tick 3 | Cart frozen at E4
+  Tick 3 | gate open | core carried | Running
+  Tick 4 | Engineer moves to A2 | gate closed
+  Tick 4 | Scout idle at B4
+  Tick 4 | Runner moves to E3 | core delivered
+  Tick 4 | gate closed | core carried | Delivered
