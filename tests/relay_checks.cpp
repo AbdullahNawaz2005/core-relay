@@ -1,5 +1,6 @@
 #include "relay_game.hpp"
 
+#include <algorithm>
 #include <iostream>
 
 using namespace relay;
@@ -200,12 +201,77 @@ static void task5() {
     check(allValid, "200 seeds all produce valid mazes");
 }
 
+static void printLevel(const Level& level) {
+    auto grid = level.terrain;
+    auto put = [&](Cell c, char ch) { grid[c.row][c.col] = ch; };
+    put(level.plate, 'P');
+    put(level.gate, 'G');
+    put(level.switchTile, 'W');
+    put(level.core, 'C');
+    put(level.exit, 'X');
+    put(level.cartParking, 'K');
+    put(level.engineer, 'E');
+    put(level.scout, 'S');
+    put(level.runner, 'R');
+    for (const auto& row : grid) std::cout << "  " << row << '\n';
+}
+
+static bool sameLevel(const Level& a, const Level& b) {
+    return a.terrain == b.terrain && a.engineer == b.engineer && a.scout == b.scout && a.runner == b.runner &&
+           a.plate == b.plate && a.gate == b.gate && a.switchTile == b.switchTile && a.core == b.core &&
+           a.exit == b.exit && a.cartParking == b.cartParking;
+}
+
+static void task6() {
+    std::cout << "\n=== Task 6 ===\n";
+    const unsigned seed = 2026;
+    Generated g = generateLevel(seed);
+    std::cout << "Seed " << g.seed << ", accepted attempt " << g.attempt << ", delivery tick "
+              << g.replay.deliveryTick << ", Scout waits "
+              << std::count(g.replay.plans.scout.begin(), g.replay.plans.scout.end(), std::nullopt) << '\n';
+    printLevel(g.level);
+    check(g.ok && g.attempt <= kMaxAttempts, "seed produces an accepted level");
+
+    Board board = Board::fromLevel(g.level);
+    auto route = findPath(board, g.level.runner, g.level.exit);
+    int moves = static_cast<int>(route->size());
+    check(moves >= 4 && (*route)[moves / 2 - 1] == g.level.gate && (*route)[moves / 2] == g.level.core,
+          "gate at floor(L/2), core at the next index");
+    check(!findPath(board, g.level.runner, g.level.core, true), "core unreachable with the gate blocked");
+    check(findPath(board, g.level.engineer, g.level.plate, true) && findPath(board, g.level.scout, g.level.switchTile, true),
+          "support robots reach their objectives with the gate closed");
+
+    Simulation sim;
+    sim.reset(board, g.replay.plans);
+    while (sim.stepTick() == ReplayResult::Running) {}
+    printTrace(sim);
+    check(sim.result == ReplayResult::Delivered && sim.tick == g.replay.deliveryTick && sim.tick <= tickLimit,
+          "winning replay delivers by tick 12");
+
+    Generated again = generateLevel(seed);
+    check(again.attempt == g.attempt && sameLevel(again.level, g.level), "same seed gives the same level");
+
+    Generated rejected = generateLevel(seed, true);
+    std::cout << "Forced rejection: ok " << rejected.ok << ", attempts " << rejected.attempt << '\n';
+    check(!rejected.ok && rejected.attempt == kMaxAttempts, "forced rejection stops after 100 attempts");
+    Simulation fallback;
+    fallback.reset(Board::fromLevel(trainingLevel()), trainingPlan());
+    while (fallback.stepTick() == ReplayResult::Running) {}
+    check(fallback.result == ReplayResult::Delivered, "fixed map still runs after exhaustion");
+
+    int accepted = 0;
+    for (unsigned s = 0; s < 50; ++s) accepted += generateLevel(s).ok;
+    std::cout << "Accepted seeds: " << accepted << " of 50\n";
+    check(accepted == 50, "50 seeds all generate a winning level");
+}
+
 int main() {
     task1();
     task2();
     task3();
     task4();
     task5();
+    task6();
     std::cout << '\n' << (failures ? "Some checks FAILED." : "All checks passed.") << '\n';
     return failures != 0;
 }

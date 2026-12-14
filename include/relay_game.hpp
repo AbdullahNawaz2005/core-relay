@@ -93,4 +93,18 @@ struct Maze {
 
 Maze carveMaze(std::mt19937& rng);
 
+inline constexpr int kMaxAttempts = 100;
+
+struct Generated {
+    bool ok = false;
+    unsigned seed = 0;
+    int attempt = 0;
+    Maze maze;
+    Level level;
+    WinningReplay replay;
+};
+
+std::optional<WinningReplay> placeMission(const Maze& maze, Cell runner, Level& level);
+Generated generateLevel(unsigned seed, bool forceReject = false);
+
 }

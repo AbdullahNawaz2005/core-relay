@@ -293,4 +293,79 @@ Maze carveMaze(std::mt19937& rng) {
     return maze;
 }
 
+std::optional<WinningReplay> placeMission(const Maze& maze, Cell runner, Level& level) {
+    Board bare = Board::fromTerrain(maze.terrain);
+    Cell far = runner;
+    size_t best = 0;
+    for (Cell c : reachableFrom(bare, runner)) {
+        size_t d = findPath(bare, runner, c)->size();
+        bool tieWins = d == best && (c.row < far.row || (c.row == far.row && c.col < far.col));
+        if (d > best || tieWins) {
+            far = c;
+            best = d;
+        }
+    }
+
+    Route route{runner};
+    Route toFar = *findPath(bare, runner, far);
+    route.insert(route.end(), toFar.begin(), toFar.end());
+    level = Level{};
+    level.terrain = maze.terrain;
+    level.runner = runner;
+    level.cartParking = route.back();
+    route.pop_back();
+    level.exit = route.back();
+
+    int moves = static_cast<int>(route.size()) - 1;
+    if (moves < 4) return std::nullopt;
+    level.gate = route[moves / 2];
+    level.core = route[moves / 2 + 1];
+
+    Board gated = bare;
+    gated.gate = level.gate;
+    auto reachable = reachableFrom(gated, runner, true);
+    if (std::find(reachable.begin(), reachable.end(), level.core) != reachable.end()) return std::nullopt;
+
+    Simulation sim;
+    ReplayHooks hooks{[&](const Level& l, const Plans& p) { sim.reset(Board::fromLevel(l), p); },
+                      [&] { return sim.stepTick(); }};
+
+    for (const SupportPlacement& p : supportPlacements(reachable, route)) {
+        level.engineer = p.engineer;
+        level.plate = p.plate;
+        level.scout = p.scout;
+        level.switchTile = p.switchTile;
+        Board board = Board::fromLevel(level);
+        auto toPlate = findPath(board, p.engineer, p.plate, true);
+        auto toSwitch = findPath(board, p.scout, p.switchTile, true);
+        if (!toPlate || !toSwitch) continue;
+
+        Plans direct;
+        direct.engineer.assign(toPlate->begin(), toPlate->end());
+        direct.scout.assign(toSwitch->begin(), toSwitch->end());
+        direct.runner.assign(route.begin() + 1, route.end());
+        if (auto win = validateReplay(level, direct, hooks)) return win;
+    }
+    return std::nullopt;
+}
+
+Generated generateLevel(unsigned seed, bool forceReject) {
+    Generated g;
+    g.seed = seed;
+    std::mt19937 rng(seed);
+    for (g.attempt = 1; g.attempt <= kMaxAttempts; ++g.attempt) {
+        g.maze = carveMaze(rng);
+        Cell runner{1 + 2 * std::uniform_int_distribution<int>(0, 2)(rng),
+                    1 + 2 * std::uniform_int_distribution<int>(0, 2)(rng)};
+        if (!g.maze.valid() || forceReject) continue;
+        if (auto win = placeMission(g.maze, runner, g.level)) {
+            g.replay = *win;
+            g.ok = true;
+            return g;
+        }
+    }
+    g.attempt = kMaxAttempts;
+    return g;
+}
+
 }
