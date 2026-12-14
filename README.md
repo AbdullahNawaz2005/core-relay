@@ -63,3 +63,22 @@ The project leaves the practice grid, click handling, playback controls, BFS, co
 3. For a placement with valid paths, form a `Plans` value from the three direct routes. Each route excludes its starting tile. Leave the Engineer's queue empty once it reaches the plate so it holds that position.
 4. Pass the level, direct plans, and your `ReplayHooks` to `validateReplay()`. Your `start` callback creates fresh simulation state and copies the supplied commands into its queues. Your `step` callback executes one tick and reports Running, Delivered, or Failed. Use a separate simulation instance for these trials so the player’s board stays untouched.
 5. The helper tries Scout delays from 0 through 11. It returns the first winning plan and delivery tick, or an empty result. Try the next placement after a rejected replay. If all placements fail, the generator can try the next maze.
+
+## Core Relay (group submission)
+
+Build with MinGW and Ninja, using the raylib 5.5 source tree:
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DRELAY_RAYLIB_SOURCE_DIR="F:/Libraries/raylib-5.5"
+cmake --build build
+```
+
+| Program | Purpose |
+|---|---|
+| `build\core_relay.exe` | The game. Each tick's trace is also printed to the console. |
+| `build\relay_checks.exe` | Console checks and traces for Tasks 1 to 6 |
+| `build\warmup.exe` | Raylib warm-up practice grid |
+
+Controls: click a robot to select it, then click a tile to append a BFS route. **Wait** appends one idle tick, **Clear Plan** empties the selected robot's plan, and **Sample plan** loads the training plan or the generated winning plan. Use **Run**, **Pause**, **Step** and **Reset** for playback. Type a seed and press **Generate** for a procedural map, or press **Fixed map** to return to the training map.
+
+Evidence for the report is in `evidence/`.

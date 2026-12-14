@@ -2,6 +2,7 @@
 #include "relay_game.hpp"
 
 #include <algorithm>
+#include <iostream>
 #include <string>
 
 using namespace relay;
@@ -10,6 +11,8 @@ namespace {
 
 const int kBoardX = 50, kBoardY = 90, kBoardPx = 520, kPanelX = 610;
 const Color kRobotColors[] = {BLUE, DARKGREEN, ORANGE};
+
+enum class Mode { Planning, Running, Paused, Ended };
 
 struct Game {
     Level level;
@@ -21,14 +24,58 @@ struct Game {
     std::string seedText = "2026";
     bool editingSeed = false;
     std::string message;
+    Mode mode = Mode::Planning;
+    float timer = 0;
 
     void load(const Level& next, const std::string& text) {
         level = next;
         board = Board::fromLevel(level);
         plans = Plans{};
         selected.reset();
-        sim.reset(board, plans);
         message = text;
+        reset();
+    }
+
+    void reset() {
+        mode = Mode::Planning;
+        timer = 0;
+        sim.reset(board, plans);
+    }
+
+    void begin() {
+        if (mode == Mode::Planning) sim.reset(board, plans);
+    }
+
+    void tick() {
+        size_t printed = sim.history.size();
+        if (sim.stepTick() != ReplayResult::Running) mode = Mode::Ended;
+        for (size_t i = printed; i < sim.history.size(); ++i) std::cout << sim.history[i] << std::endl;
+    }
+
+    void run() {
+        if (mode == Mode::Ended) return;
+        begin();
+        mode = Mode::Running;
+    }
+
+    void pause() {
+        if (mode == Mode::Running) mode = Mode::Paused;
+    }
+
+    void step() {
+        if (mode != Mode::Planning && mode != Mode::Paused) return;
+        begin();
+        mode = Mode::Paused;
+        tick();
+    }
+
+    void update(float dt) {
+        if (mode != Mode::Running) return;
+        timer += dt;
+        while (timer >= 0.5f && mode == Mode::Running) {
+            timer -= 0.5f;
+            tick();
+        }
     }
 
     void generate() {
@@ -84,7 +131,7 @@ std::optional<Cell> cellAt(const Board& b, Vector2 m) {
 }
 
 void handleBoardClick(Game& g) {
-    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
+    if (g.mode != Mode::Planning || !IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
     auto cell = cellAt(g.board, GetMousePosition());
     if (!cell) return;
     for (Robot robot : kRobots)
@@ -175,6 +222,14 @@ void drawBoard(const Game& g) {
 
     drawRoutes(g);
 
+    for (const Blocked& blocked : s.blocked) {
+        Rectangle r = tileRect(b, blocked.cell);
+        DrawRectangleLinesEx(r, 5, RED);
+        DrawRectangle(static_cast<int>(r.x), static_cast<int>(r.y + r.height) - 20, static_cast<int>(r.width), 20,
+                      Fade(BLACK, 0.75f));
+        text(blocked.reason, r.x + 4, r.y + r.height - 17, 14, YELLOW);
+    }
+
     const char* letters[] = {"E", "S", "R"};
     for (Robot robot : kRobots) {
         int i = static_cast<int>(robot);
@@ -212,11 +267,41 @@ void drawPanel(Game& g) {
          s.hasCore ? RED : DARKGRAY);
 
     y = 240;
-    if (button({kPanelX, y, 110, 32}, "Wait") && g.selected) addWait(g.plans, *g.selected);
-    if (button({kPanelX + 120, y, 120, 32}, "Clear Plan") && g.selected) clearPlan(g.plans, *g.selected);
-    if (button({kPanelX + 250, y, 120, 32}, "Sample plan"))
+    bool editing = g.mode == Mode::Planning;
+    if (button({kPanelX, y, 110, 32}, "Wait") && editing && g.selected) addWait(g.plans, *g.selected);
+    if (button({kPanelX + 120, y, 120, 32}, "Clear Plan") && editing && g.selected) clearPlan(g.plans, *g.selected);
+    if (button({kPanelX + 250, y, 120, 32}, "Sample plan") && editing)
         g.plans = g.winningPlan ? *g.winningPlan : trainingPlan();
     drawCommandRows(g, y + 44);
+
+    y = 400;
+    if (button({kPanelX, y, 90, 34}, "Run")) g.run();
+    if (button({kPanelX + 100, y, 90, 34}, "Pause")) g.pause();
+    if (button({kPanelX + 200, y, 90, 34}, "Step")) g.step();
+    if (button({kPanelX + 300, y, 90, 34}, "Reset")) g.reset();
+
+    const char* modes[] = {"Planning", "Running", "Paused", "Ended"};
+    std::string outcome = s.result == ReplayResult::Delivered ? "Delivered on tick " + std::to_string(s.tick)
+                          : s.result == ReplayResult::Failed  ? "Failed: deadline passed"
+                                                              : modes[static_cast<int>(g.mode)];
+    text("Tick " + std::to_string(s.tick) + " / " + std::to_string(tickLimit), kPanelX, y + 46, 24, BLACK);
+    text(outcome, kPanelX + 160, y + 48, 20,
+         s.result == ReplayResult::Delivered ? DARKGREEN : s.result == ReplayResult::Failed ? RED : DARKBLUE);
+
+    std::string next = "Next:";
+    for (Robot robot : kRobots) {
+        const auto& queue = g.sim.queues[static_cast<int>(robot)];
+        const auto& list = commandsOf(g.plans, robot);
+        std::string command = g.mode == Mode::Planning ? (list.empty() ? "-" : commandText(list.front()))
+                                                       : (queue.empty() ? "-" : commandText(queue.front()));
+        next += "  " + robotName(robot).substr(0, 1) + " " + command;
+    }
+    text(next, kPanelX, y + 80, 18);
+
+    float ey = y + 108;
+    size_t first = s.history.size() > 7 ? s.history.size() - 7 : 0;
+    for (size_t i = first; i < s.history.size(); ++i, ey += 20)
+        text(s.history[i], kPanelX, ey, 16, s.history[i].find("blocked") != std::string::npos ? RED : DARKGRAY);
 }
 
 void readSeedInput(Game& g) {
@@ -233,7 +318,7 @@ void readSeedInput(Game& g) {
 }
 
 int main() {
-    InitWindow(1000, 660, "Core Relay");
+    InitWindow(1200, 680, "Core Relay");
     SetTargetFPS(60);
     Game game;
     game.load(trainingLevel(), "Fixed training map");
@@ -241,6 +326,7 @@ int main() {
     while (!WindowShouldClose()) {
         readSeedInput(game);
         handleBoardClick(game);
+        game.update(GetFrameTime());
         BeginDrawing();
         ClearBackground(Color{235, 235, 235, 255});
         drawBoard(game);
