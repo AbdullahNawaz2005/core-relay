@@ -48,4 +48,34 @@ Queues makeQueues(const Plans& plans);
 enum class Action { Move, Blocked, Wait, Idle };
 Action takeAction(std::queue<Command>& queue, const std::function<bool(Cell)>& canEnter);
 
+std::string robotName(Robot robot);
+
+struct Blocked {
+    Cell cell;
+    std::string reason;
+};
+
+class Simulation {
+public:
+    Board board;
+    Queues queues;
+    std::array<Cell, 3> robots{};
+    Cell cart{};
+    bool cartFrozen = false, gateOpen = false, hasCore = false;
+    int tick = 0;
+    ReplayResult result = ReplayResult::Running;
+    std::vector<std::string> history;
+    std::vector<Blocked> blocked;
+
+    void reset(const Board& level, const Plans& plans);
+    ReplayResult stepTick();
+    Cell& at(Robot robot) { return robots[static_cast<int>(robot)]; }
+
+private:
+    std::string blockReason(Cell c);
+    void stepRobot(Robot robot);
+    void stepCart();
+    void log(const std::string& text);
+};
+
 }

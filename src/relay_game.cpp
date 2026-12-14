@@ -138,4 +138,100 @@ Action takeAction(std::queue<Command>& queue, const std::function<bool(Cell)>& c
     return Action::Move;
 }
 
+std::string robotName(Robot robot) {
+    const char* names[] = {"Engineer", "Scout", "Runner"};
+    return names[static_cast<int>(robot)];
+}
+
+void Simulation::reset(const Board& level, const Plans& plans) {
+    board = level;
+    queues = makeQueues(plans);
+    for (Robot robot : kRobots) at(robot) = startOf(board, robot);
+    cart = board.cartParking;
+    cartFrozen = hasCore = false;
+    gateOpen = at(Robot::Engineer) == board.plate;
+    tick = 0;
+    result = ReplayResult::Running;
+    history.clear();
+    blocked.clear();
+}
+
+ReplayResult Simulation::stepTick() {
+    if (result != ReplayResult::Running) return result;
+    ++tick;
+    blocked.clear();
+    for (Robot robot : kRobots) {
+        stepRobot(robot);
+        if (result == ReplayResult::Delivered) break;
+    }
+    if (result == ReplayResult::Running) stepCart();
+    if (result == ReplayResult::Running && tick >= tickLimit) result = ReplayResult::Failed;
+
+    const char* outcome[] = {"Running", "Delivered", "Failed"};
+    log(std::string("gate ") + (gateOpen ? "open" : "closed") + " | core " +
+        (hasCore ? "carried" : "at " + cellName(board.core)) + " | " + outcome[static_cast<int>(result)]);
+    return result;
+}
+
+std::string Simulation::blockReason(Cell c) {
+    if (board.at(c) == Tile::Wall) return "wall";
+    if (c == board.gate && !gateOpen) return "closed gate";
+    if (c == cart) return "cart";
+    for (Robot robot : kRobots)
+        if (at(robot) == c) return robotName(robot);
+    return "";
+}
+
+void Simulation::stepRobot(Robot robot) {
+    Cell& pos = at(robot);
+    auto& queue = queues[static_cast<int>(robot)];
+    Cell target = !queue.empty() && queue.front() ? *queue.front() : pos;
+    std::string reason;
+    Action action = takeAction(queue, [&](Cell c) { return (reason = blockReason(c)).empty(); });
+
+    std::string line = robotName(robot);
+    if (action == Action::Blocked) {
+        blocked.push_back({target, reason});
+        log(line + " at " + cellName(pos) + " | " + cellName(target) + " blocked by " + reason + " | Move retained");
+        return;
+    }
+    if (action != Action::Move) {
+        log(line + (action == Action::Wait ? " waits at " : " idle at ") + cellName(pos));
+        return;
+    }
+
+    pos = target;
+    line += " moves to " + cellName(pos);
+    if (robot == Robot::Engineer && gateOpen != (pos == board.plate)) {
+        gateOpen = !gateOpen;
+        line += gateOpen ? " | gate opened" : " | gate closed";
+    }
+    if (robot == Robot::Scout && pos == board.switchTile && !cartFrozen) {
+        cartFrozen = true;
+        line += " | cart frozen at " + cellName(cart);
+    }
+    if (robot == Robot::Runner && pos == board.core && !hasCore) {
+        hasCore = true;
+        line += " | core collected";
+    }
+    if (robot == Robot::Runner && pos == board.exit && hasCore) {
+        result = ReplayResult::Delivered;
+        line += " | core delivered";
+    }
+    log(line);
+}
+
+void Simulation::stepCart() {
+    if (cartFrozen) return log("Cart frozen at " + cellName(cart));
+    Cell target = cart == board.cartParking ? board.exit : board.cartParking;
+    std::string reason = blockReason(target);
+    if (!reason.empty()) return log("Cart at " + cellName(cart) + " | " + cellName(target) + " occupied by " + reason);
+    cart = target;
+    log("Cart moves to " + cellName(cart));
+}
+
+void Simulation::log(const std::string& text) {
+    history.push_back("Tick " + std::to_string(tick) + " | " + text);
+}
+
 }

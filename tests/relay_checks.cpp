@@ -73,9 +73,47 @@ static void task2() {
     check(takeAction(empty, [](Cell) { return true; }) == Action::Idle, "empty queue stays idle");
 }
 
+static ReplayResult runToEnd(Simulation& sim) {
+    while (sim.stepTick() == ReplayResult::Running) {}
+    return sim.result;
+}
+
+static void printTrace(const Simulation& sim) {
+    for (const auto& line : sim.history) std::cout << "  " << line << '\n';
+}
+
+static void task3() {
+    std::cout << "\n=== Task 3 ===\n";
+    Board board = Board::fromLevel(trainingLevel());
+    Simulation sim;
+
+    sim.reset(board, trainingPlan());
+    check(sim.tick == 0 && sim.at(Robot::Runner) == Cell{2, 0} && !sim.gateOpen, "reset starts at tick 0");
+    runToEnd(sim);
+    printTrace(sim);
+    check(sim.result == ReplayResult::Delivered && sim.tick == 4, "training plan delivers on tick 4");
+    check(sim.stepTick() == ReplayResult::Delivered && sim.tick == 4, "no ticks after the run ends");
+
+    auto firstRun = sim.history;
+    sim.reset(board, trainingPlan());
+    check(sim.history.empty(), "reset clears the history");
+    runToEnd(sim);
+    check(sim.history == firstRun, "reset and repeat gives the same trace");
+
+    Plans runnerOnly;
+    runnerOnly.runner = trainingPlan().runner;
+    sim.reset(board, runnerOnly);
+    sim.stepTick();
+    sim.stepTick();
+    check(sim.blocked.size() == 1 && sim.blocked[0].reason == "closed gate" && sim.queues[2].size() == 3,
+          "closed gate blocks C3 and the move is retained");
+    check(runToEnd(sim) == ReplayResult::Failed && sim.tick == tickLimit, "unfinished run fails after tick 12");
+}
+
 int main() {
     task1();
     task2();
+    task3();
     std::cout << '\n' << (failures ? "Some checks FAILED." : "All checks passed.") << '\n';
     return failures != 0;
 }
