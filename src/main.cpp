@@ -17,6 +17,7 @@ struct Game {
     Plans plans;
     Simulation sim;
     std::optional<Plans> winningPlan;
+    std::optional<Robot> selected;
     std::string seedText = "2026";
     bool editingSeed = false;
     std::string message;
@@ -25,6 +26,7 @@ struct Game {
         level = next;
         board = Board::fromLevel(level);
         plans = Plans{};
+        selected.reset();
         sim.reset(board, plans);
         message = text;
     }
@@ -73,6 +75,70 @@ bool button(Rectangle r, const std::string& label) {
     return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
 
+std::optional<Cell> cellAt(const Board& b, Vector2 m) {
+    int t = tileSize(b);
+    if (m.x < kBoardX || m.y < kBoardY) return std::nullopt;
+    Cell c{static_cast<int>(m.y - kBoardY) / t, static_cast<int>(m.x - kBoardX) / t};
+    if (!b.inBounds(c)) return std::nullopt;
+    return c;
+}
+
+void handleBoardClick(Game& g) {
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
+    auto cell = cellAt(g.board, GetMousePosition());
+    if (!cell) return;
+    for (Robot robot : kRobots)
+        if (g.sim.at(robot) == *cell && g.selected != robot) {
+            g.selected = robot;
+            g.message = robotName(robot) + " selected";
+            return;
+        }
+    if (!g.selected) return;
+    bool added = addWaypoint(g.board, g.plans, *g.selected, *cell);
+    g.message = cellName(*cell) + (added ? " added to " + robotName(*g.selected) : " rejected: wall or unreachable");
+}
+
+void drawRoutes(const Game& g) {
+    int t = tileSize(g.board);
+    for (Robot robot : kRobots) {
+        int i = static_cast<int>(robot);
+        Vector2 offset{(i - 1) * t * 0.08f, (i - 1) * t * 0.08f};
+        auto shift = [&](Vector2 v) { return Vector2{v.x + offset.x, v.y + offset.y}; };
+        Vector2 from = shift(tileCenter(g.board, startOf(g.board, robot)));
+        float width = g.selected == robot ? 6.0f : 3.0f;
+        for (const Command& command : commandsOf(g.plans, robot)) {
+            if (!command) continue;
+            Vector2 to = shift(tileCenter(g.board, *command));
+            DrawLineEx(from, to, width, Fade(kRobotColors[i], 0.8f));
+            DrawCircleV(to, width, kRobotColors[i]);
+            from = to;
+        }
+    }
+}
+
+std::string commandText(const Command& command) {
+    return command ? cellName(*command) : "W";
+}
+
+void drawCommandRows(const Game& g, float y) {
+    for (Robot robot : kRobots) {
+        int i = static_cast<int>(robot);
+        float x = kPanelX + 100;
+        text(robotName(robot), kPanelX, y, 18, kRobotColors[i]);
+        if (g.selected == robot) DrawRectangleLines(kPanelX - 6, static_cast<int>(y) - 4, 380, 26, kRobotColors[i]);
+        for (const Command& command : commandsOf(g.plans, robot)) {
+            std::string token = commandText(command);
+            if (x + MeasureText(token.c_str(), 18) > kPanelX + 370) {
+                x = kPanelX + 100;
+                y += 20;
+            }
+            text(token, x, y, 18, BLACK);
+            x += MeasureText(token.c_str(), 18) + 8;
+        }
+        y += 28;
+    }
+}
+
 void drawBoard(const Game& g) {
     const Board& b = g.board;
     const Simulation& s = g.sim;
@@ -107,10 +173,13 @@ void drawBoard(const Game& g) {
     DrawRectangleRec({cart.x + t * 0.15f, cart.y + t * 0.3f, t * 0.7f, t * 0.4f}, BROWN);
     centeredText(s.cartFrozen ? "Frozen" : "Cart", tileCenter(b, s.cart), 14, WHITE);
 
+    drawRoutes(g);
+
     const char* letters[] = {"E", "S", "R"};
     for (Robot robot : kRobots) {
         int i = static_cast<int>(robot);
         Vector2 at = tileCenter(b, s.robots[i]);
+        if (g.selected == robot) DrawCircleV(at, t * 0.4f, YELLOW);
         DrawCircleV(at, t * 0.3f, kRobotColors[i]);
         centeredText(letters[i], at, 22, WHITE);
         if (robot == Robot::Runner && s.hasCore) DrawPoly({at.x + t * 0.22f, at.y - t * 0.22f}, 4, t * 0.1f, 45, RED);
@@ -141,6 +210,13 @@ void drawPanel(Game& g) {
     text(std::string("Cart: ") + (s.cartFrozen ? "frozen" : "moving"), kPanelX, y + 26);
     text(std::string("Runner: ") + (s.hasCore ? "carrying core" : "no core"), kPanelX, y + 52, 20,
          s.hasCore ? RED : DARKGRAY);
+
+    y = 240;
+    if (button({kPanelX, y, 110, 32}, "Wait") && g.selected) addWait(g.plans, *g.selected);
+    if (button({kPanelX + 120, y, 120, 32}, "Clear Plan") && g.selected) clearPlan(g.plans, *g.selected);
+    if (button({kPanelX + 250, y, 120, 32}, "Sample plan"))
+        g.plans = g.winningPlan ? *g.winningPlan : trainingPlan();
+    drawCommandRows(g, y + 44);
 }
 
 void readSeedInput(Game& g) {
@@ -164,6 +240,7 @@ int main() {
 
     while (!WindowShouldClose()) {
         readSeedInput(game);
+        handleBoardClick(game);
         BeginDrawing();
         ClearBackground(Color{235, 235, 235, 255});
         drawBoard(game);
